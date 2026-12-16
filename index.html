@@ -46,11 +46,22 @@ const els=B.map(([id,x,y,r,l])=>{
  g.oncontextmenu=e=>{e.preventDefault();if(!document.body.classList.contains('setup'))return;(store.map[key]??={})[id]=null;save()};
  return{id,g,t,l}});
 let key='';
+const localCompanion=['127.0.0.1','localhost'].includes(location.hostname);
+let remotePad=null,companionConnected=false;
+if(localCompanion){
+ const connect=()=>{
+  const ws=new WebSocket(`ws://${location.host}/ws`);
+  ws.onopen=()=>{companionConnected=true};
+  ws.onmessage=e=>{remotePad=JSON.parse(e.data).gamepad};
+  ws.onclose=()=>{remotePad=null;companionConnected=false;setTimeout(connect,1000)};
+ };
+ connect();
+}
 function read(p){
  const out=new Set();p.buttons.forEach((b,i)=>{if(b.pressed||b.value>.4)out.add(i)});
  if(p.mapping!=='standard'){
   const h=p.axes[9];
-  if(h!==undefined&&h>=-1.05&&h<=1.05){const d=Math.round((h+1)*3.5);
+  if(Number.isFinite(h)&&Math.abs(h)>.01&&h>=-1.05&&h<=1.05){const d=Math.round((h+1)*3.5);
    if([7,0,1].includes(d))out.add('U');if([1,2,3].includes(d))out.add('R');
    if([3,4,5].includes(d))out.add('D');if([5,6,7].includes(d))out.add('L')}
  }
@@ -65,7 +76,7 @@ function family(p){
  if(/xinput|045e|xbox/.test(i))return'xbox';return'di'}
 let last,seen='',until=0;
 function tick(){
- const pads=[...navigator.getGamepads()].filter(Boolean);
+ const pads=localCompanion?(remotePad?[remotePad]:[]):[...navigator.getGamepads()].filter(Boolean);
  const active=pads.find(p=>p.buttons.some(b=>b.pressed));if(active)last=active.index;
  const p=pads.find(p=>p.index===last)||pads[0];
  held=p?read(p):new Set();key=p?p.id+p.mapping:'';
@@ -82,7 +93,7 @@ function tick(){
  // restart the 5 s mode display on connect, mode change or label change
  const id=p?key+fam:'';if(id!==seen){seen=id;until=performance.now()+5000}
  const show=!p||performance.now()>until;logo.style.display=show?'':'none';scr.style.display=show?'none':'';
- info.textContent=p?p.id:'Press any button to connect.';
+ info.textContent=p?p.id:(localCompanion&&!companionConnected?'Waiting for the companion app...':'Press any button to connect.');
  requestAnimationFrame(tick)}
 lay.value=store.lay;lay.onchange=()=>{store.lay=lay.value;save()};
 rs.onclick=()=>{store.map={};save()};
