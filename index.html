@@ -1,12 +1,91 @@
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8">
-    <meta http-equiv="refresh" content="0; url=leverless_overlay_sky2040_16a.html">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>SKY2040-16A Overlay</title>
-  </head>
-  <body>
-    <p>If you are not redirected, <a href="leverless_overlay_sky2040_16a.html">open the overlay</a>.</p>
-  </body>
-</html>
+<!doctype html><html lang="en"><meta charset="utf-8"><title>SKY2040-16A Large overlay</title>
+<style>
+:root{--on:#ff3b4e;--off:#2b2427;--plate:#f4f5f7}
+html,body{margin:0;background:transparent;overflow:hidden;font:600 14px system-ui,sans-serif}
+svg{width:100vw;height:100vh;display:block}
+.plate{fill:var(--plate);fill-opacity:.88;stroke:#222;stroke-width:1.5}
+.b circle{fill:var(--off);stroke:#0d0b0c;stroke-width:2}
+.b .ring{fill:none;stroke:#fff;stroke-opacity:.15}
+.b text{fill:#fff;text-anchor:middle;dominant-baseline:central;font-size:16px;pointer-events:none}
+.s text{font-size:8px;fill:#222} .b.on circle:first-child{fill:var(--on)}
+.wait circle:first-child{stroke:#0a84ff;stroke-width:6}
+#cfg{display:none;position:fixed;left:8px;bottom:8px;right:8px;background:#fff;color:#111;border:2px solid #222;border-radius:8px;padding:8px}
+.setup #cfg{display:block}
+</style>
+<svg id="v" viewBox="276 127 640 424"><rect class="plate" x="280.3" y="131" width="631.6" height="416.2" rx="18"/>
+<rect x="341" y="157.9" width="58.8" height="38.8" fill="#000"/><image id="logo" x="343" y="157.9" width="54.8" height="38.8" preserveAspectRatio="xMidYMid meet" href="data:image/png;base64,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"/><text id="scr" x="370.4" y="181" fill="#7fe3ff" text-anchor="middle" font-size="11" style="display:none"></text></svg>
+<div id="cfg">
+Click a button above, then press the physical button for it. Right-click a button to clear it.<br>
+Labels <select id="lay"><option value="auto">Auto</option><option value="xbox">XInput</option><option value="ps">PS3 / PS4</option><option value="switch">Switch</option><option value="di">DirectInput</option></select>
+<button id="rs">Reset mapping</button> <span id="info"></span><br>Double-click the background to close.
+</div>
+<script>
+const svg=document.getElementById('v'),NS='http://www.w3.org/2000/svg';
+// id, x, y, radius, labels [xbox, ps, switch]
+const B=[
+['m1',476.3,189.8,28,'↑ M1'],['l3',599.2,187.3,28,'L3'],
+['left',389.4,256.9,28,'←'],['down',460.8,258.2,28,'↓'],['right',525.2,287.6,28,'→'],
+['w',590.4,258.6,28,['X','□','Y']],['n',656.3,230.3,28,['Y','△','X']],['rb',727.8,231.9,28,['RB','R1','R']],['lb',798.6,239.3,28,['LB','L1','L']],
+['s',584.5,329.5,28,['A','✕','B']],
+['e',649.8,301,28,['B','○','A']],['rt',721,302.6,28,['RT','R2','ZR']],['lt',792.2,310.2,28,['LT','L2','ZL']],
+['r3',641.9,371.6,28,'R3'],
+['m2',489.8,398.4,28,'M2'],['up',558.3,416.7,28,'↑']];
+['TURBO','TOUCH','HOME','SELECT','START'].forEach((n,i)=>B.push([n.toLowerCase(),712.8+i*36.6,149.5,8.6,n]));
+// Standard = browser-recognised pads. Raw = DirectInput-style HID order.
+const STD={s:0,e:1,w:2,n:3,lb:4,rb:5,lt:6,rt:7,select:8,start:9,l3:10,r3:11,up:12,down:13,left:14,right:15,home:16,touch:17,m1:12,m2:10};
+const RAW={w:0,s:1,e:2,n:3,lb:4,rb:5,lt:6,rt:7,select:8,start:9,l3:10,r3:11,home:12,touch:13,up:'U',down:'D',left:'L',right:'R',m1:'U',m2:10};
+let store={lay:'auto',map:{}};try{Object.assign(store,JSON.parse(localStorage.sky16a||'{}'))}catch(e){}
+const save=()=>{try{localStorage.sky16a=JSON.stringify(store)}catch(e){}};
+let wait=null,held=new Set();
+const els=B.map(([id,x,y,r,l])=>{
+ const g=document.createElementNS(NS,'g');g.setAttribute('class','b'+(r<20?' s':''));
+ const add=(t,a)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);g.append(e);return e};
+ add('circle',{cx:x,cy:y,r});if(r>20)add('circle',{class:'ring',cx:x,cy:y,r:r-6});
+ const t=add('text',{x,y:r<20?y+17:y});svg.append(g);
+ g.onclick=()=>{if(!document.body.classList.contains('setup')||id==='turbo')return;wait?.g.classList.remove('wait');wait={id,g,skip:new Set(held)};g.classList.add('wait')};
+ g.oncontextmenu=e=>{e.preventDefault();if(!document.body.classList.contains('setup'))return;(store.map[key]??={})[id]=null;save()};
+ return{id,g,t,l}});
+let key='';
+function read(p){
+ const out=new Set();p.buttons.forEach((b,i)=>{if(b.pressed||b.value>.4)out.add(i)});
+ if(p.mapping!=='standard'){
+  const h=p.axes[9];
+  if(h!==undefined&&h>=-1.05&&h<=1.05){const d=Math.round((h+1)*3.5);
+   if([7,0,1].includes(d))out.add('U');if([1,2,3].includes(d))out.add('R');
+   if([3,4,5].includes(d))out.add('D');if([5,6,7].includes(d))out.add('L')}
+ }
+ // covers the D-pad set to left-stick mode
+ const[x=0,y=0]=p.axes,std=p.mapping==='standard';
+ if(x<-.5)out.add(std?14:'L');if(x>.5)out.add(std?15:'R');if(y<-.5)out.add(std?12:'U');if(y>.5)out.add(std?13:'D');
+ return out}
+function family(p){
+ if(!p)return'xbox';const i=p.id.toLowerCase();
+ if(/057e|0f0d.*(00c1|0092)|switch|pro controller/.test(i))return'switch';
+ if(/054c|playstation|dualshock|ps3|ps4|wireless controller/.test(i))return'ps';
+ if(/xinput|045e|xbox/.test(i))return'xbox';return'di'}
+let last,seen='',until=0;
+function tick(){
+ const pads=[...navigator.getGamepads()].filter(Boolean);
+ const active=pads.find(p=>p.buttons.some(b=>b.pressed));if(active)last=active.index;
+ const p=pads.find(p=>p.index===last)||pads[0];
+ held=p?read(p):new Set();key=p?p.id+p.mapping:'';
+ if(wait&&p){
+  for(const i of wait.skip)if(!held.has(i))wait.skip.delete(i);
+  const hit=[...held].find(i=>!wait.skip.has(i));
+  if(hit!==undefined){(store.map[key]??={})[wait.id]=hit;save();wait.g.classList.remove('wait');wait=null}}
+ const fam=store.lay==='auto'?family(p):store.lay;
+ const col={xbox:0,ps:1,di:1,switch:2}[fam];
+ const map={...(p?.mapping==='standard'?STD:RAW),...store.map[key]};
+ for(const e of els){e.g.classList.toggle('on',held.has(map[e.id]));
+  const s=Array.isArray(e.l)?e.l[col]:e.l;if(e.t.textContent!==s)e.t.textContent=s}
+ scr.textContent=p?{xbox:'XInput',ps:'PlayStation',switch:'Switch',di:'DInput'}[fam]:'';
+ // restart the 5 s mode display on connect, mode change or label change
+ const id=p?key+fam:'';if(id!==seen){seen=id;until=performance.now()+5000}
+ const show=!p||performance.now()>until;logo.style.display=show?'':'none';scr.style.display=show?'none':'';
+ info.textContent=p?p.id:'Press any button to connect.';
+ requestAnimationFrame(tick)}
+lay.value=store.lay;lay.onchange=()=>{store.lay=lay.value;save()};
+rs.onclick=()=>{store.map={};save()};
+document.ondblclick=e=>{if(!e.target.closest('.b,#cfg'))document.body.classList.toggle('setup')};
+tick();
+</script></html>
