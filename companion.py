@@ -1,9 +1,11 @@
+import ctypes
 import asyncio
 import json
 import os
 import shutil
 import subprocess
 from pathlib import Path
+from ctypes import wintypes
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 os.environ.setdefault("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", "1")
@@ -18,6 +20,104 @@ ROOT = Path(__file__).resolve().parent
 PORT = 8765
 POLL_INTERVAL = 1 / 60
 CAPTURE_URL = f"http://127.0.0.1:{PORT}/?capture=1"
+
+class XInputGamepad(ctypes.Structure):
+    _fields_ = [
+        ("buttons", wintypes.WORD),
+        ("left_trigger", ctypes.c_ubyte),
+        ("right_trigger", ctypes.c_ubyte),
+        ("left_x", ctypes.c_short),
+        ("left_y", ctypes.c_short),
+        ("right_x", ctypes.c_short),
+        ("right_y", ctypes.c_short),
+    ]
+
+
+class XInputState(ctypes.Structure):
+    _fields_ = [("packet", wintypes.DWORD), ("gamepad", XInputGamepad)]
+
+
+def xinput_snapshot(index, gamepad):
+    flags = (
+        0x1000, 0x2000, 0x4000, 0x8000, 0x0100, 0x0200,
+        None, None, 0x0020, 0x0010, 0x0040, 0x0080,
+        0x0001, 0x0002, 0x0004, 0x0008, None, None,
+    )
+    trigger_values = {
+        6: gamepad.left_trigger / 255,
+        7: gamepad.right_trigger / 255,
+    }
+    buttons = []
+    for button_index, flag in enumerate(flags):
+        if flag is None and button_index in trigger_values:
+            value = trigger_values[button_index]
+            buttons.append({"pressed": value > 0.4, "value": value})
+        else:
+            pressed = bool(gamepad.buttons & flag) if flag is not None else False
+            buttons.append({"pressed": pressed, "value": float(pressed)})
+
+    def normalize_axis(value):
+        return value / (32767 if value >= 0 else 32768)
+
+    return {
+        "index": 0,
+        "id": f"Xbox Controller (XInput {index + 1})",
+        "mapping": "standard",
+        "connected": True,
+        "buttons": buttons,
+        "axes": [
+            normalize_axis(gamepad.left_x),
+            -normalize_axis(gamepad.left_y),
+        ],
+    }
+
+
+class XInputReader:
+    def __init__(self):
+        self.get_state = None
+        self.last_active = None
+        if os.name != "nt":
+            return
+        for dll_name in ("xinput1_4.dll", "xinput1_3.dll", "xinput9_1_0.dll"):
+            try:
+                library = ctypes.WinDLL(dll_name)
+            except OSError:
+                continue
+            self.get_state = library.XInputGetState
+            self.get_state.argtypes = [wintypes.DWORD, ctypes.POINTER(XInputState)]
+            self.get_state.restype = wintypes.DWORD
+            self.library = library
+            break
+
+    def read(self):
+        if not self.get_state:
+            return None
+        states = {}
+        for index in range(4):
+            state = XInputState()
+            if self.get_state(index, ctypes.byref(state)) == 0:
+                states[index] = state.gamepad
+        if not states:
+            self.last_active = None
+            return None
+
+        active = next(
+            (
+                index
+                for index, gamepad in states.items()
+                if gamepad.buttons
+                or gamepad.left_trigger > 100
+                or gamepad.right_trigger > 100
+                or abs(gamepad.left_x) > 16000
+                or abs(gamepad.left_y) > 16000
+            ),
+            None,
+        )
+        if active is not None:
+            self.last_active = active
+        elif self.last_active not in states:
+            self.last_active = next(iter(states))
+        return xinput_snapshot(self.last_active, states[self.last_active])
 
 
 def snapshot(joystick, controller=None):
@@ -104,6 +204,7 @@ def snapshot(joystick, controller=None):
 
 class ControllerReader:
     def __init__(self):
+        self.xinput = XInputReader()
         pygame.init()
         pygame.joystick.init()
         sdl_controller.init()
@@ -128,6 +229,10 @@ class ControllerReader:
             self.devices[instance_id] = (joystick, controller)
 
     def read(self):
+        gamepad = self.xinput.read()
+        if gamepad:
+            return gamepad
+
         pygame.event.pump()
         sdl_controller.update()
         for event in pygame.event.get():

@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from companion import launch_capture_window, snapshot
+from companion import XInputGamepad, launch_capture_window, snapshot, xinput_snapshot
 
 
 class FakeJoystick:
@@ -83,6 +83,22 @@ class SnapshotTests(unittest.TestCase):
         self.assertTrue(pad["buttons"][6]["pressed"])
         self.assertTrue(pad["buttons"][12]["pressed"])
         self.assertEqual(pad["axes"], [-0.5, 0.25])
+
+    def test_xinput_snapshot_reads_button_masks_and_analog_triggers(self):
+        gamepad = XInputGamepad()
+        gamepad.buttons = 0x1000 | 0x0001
+        gamepad.right_trigger = 204
+        gamepad.left_x = 16384
+        gamepad.left_y = -16384
+
+        pad = xinput_snapshot(0, gamepad)
+
+        self.assertTrue(pad["buttons"][0]["pressed"])
+        self.assertTrue(pad["buttons"][7]["pressed"])
+        self.assertTrue(pad["buttons"][12]["pressed"])
+        self.assertAlmostEqual(pad["buttons"][7]["value"], 0.8, places=2)
+        self.assertAlmostEqual(pad["axes"][0], 0.5, places=2)
+        self.assertAlmostEqual(pad["axes"][1], 0.5, places=2)
 
     @patch("companion.subprocess.Popen")
     @patch("companion.shutil.which", return_value=r"C:\Edge\msedge.exe")
