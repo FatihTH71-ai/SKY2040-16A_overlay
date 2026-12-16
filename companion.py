@@ -1,6 +1,8 @@
 import asyncio
 import json
 import os
+import shutil
+import subprocess
 from pathlib import Path
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
@@ -14,6 +16,7 @@ from aiohttp import web
 ROOT = Path(__file__).resolve().parent
 PORT = 8765
 POLL_INTERVAL = 1 / 60
+CAPTURE_URL = f"http://127.0.0.1:{PORT}/?capture=1"
 
 
 def snapshot(joystick):
@@ -124,6 +127,51 @@ async def overlay(_request):
     return web.FileResponse(ROOT / "leverless_overlay_sky2040_16a.html")
 
 
+def launch_capture_window():
+    browser = shutil.which("msedge.exe") or shutil.which("chrome.exe")
+    if not browser:
+        roots = (
+            os.environ.get("PROGRAMFILES(X86)"),
+            os.environ.get("PROGRAMFILES"),
+            os.environ.get("LOCALAPPDATA"),
+        )
+        for root in filter(None, roots):
+            for name in (
+                "Microsoft/Edge/Application/msedge.exe",
+                "Google/Chrome/Application/chrome.exe",
+            ):
+                candidate = Path(root) / name
+                if candidate.is_file():
+                    browser = str(candidate)
+                    break
+            if browser:
+                break
+
+    if not browser:
+        print(f"Open this URL in Edge or Chrome: {CAPTURE_URL}")
+        return
+
+    subprocess.Popen(
+        [
+            browser,
+            f"--app={CAPTURE_URL}",
+            "--window-size=1280,720",
+            "--disable-backgrounding-occluded-windows",
+            "--disable-renderer-backgrounding",
+            "--disable-background-timer-throttling",
+        ],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    print("Capture the opened Edge/Chrome app window in TikTok Live Studio.")
+
+
+async def schedule_capture_window(app):
+    app["capture_handle"] = asyncio.get_running_loop().call_later(
+        1, launch_capture_window
+    )
+
+
 async def controller_socket(request):
     allowed_origins = {
         f"http://127.0.0.1:{PORT}",
@@ -166,6 +214,8 @@ async def start_broadcast(app):
 
 async def stop_broadcast(app):
     app["broadcast_task"].cancel()
+    if "capture_handle" in app:
+        app["capture_handle"].cancel()
     try:
         await app["broadcast_task"]
     except asyncio.CancelledError:
@@ -173,7 +223,7 @@ async def stop_broadcast(app):
     app["reader"].close()
 
 
-def create_app():
+def create_app(open_capture_window=False):
     app = web.Application()
     app["reader"] = ControllerReader()
     app["clients"] = set()
@@ -182,6 +232,8 @@ def create_app():
     app.router.add_get("/leverless_overlay_sky2040_16a.html", overlay)
     app.router.add_get("/ws", controller_socket)
     app.on_startup.append(start_broadcast)
+    if open_capture_window:
+        app.on_startup.append(schedule_capture_window)
     app.on_cleanup.append(stop_broadcast)
     return app
 
@@ -190,4 +242,4 @@ if __name__ == "__main__":
     print(f"Companion running at http://127.0.0.1:{PORT}")
     print("Use that URL as the TikTok Live Studio browser source.")
     print("Press Ctrl+C to stop.")
-    web.run_app(create_app(), host="127.0.0.1", port=PORT)
+    web.run_app(create_app(open_capture_window=True), host="127.0.0.1", port=PORT)

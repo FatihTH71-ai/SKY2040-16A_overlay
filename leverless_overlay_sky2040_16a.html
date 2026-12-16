@@ -21,6 +21,10 @@ Labels <select id="lay"><option value="auto">Auto</option><option value="xbox">X
 </div>
 <script>
 const svg=document.getElementById('v'),NS='http://www.w3.org/2000/svg';
+if(new URLSearchParams(location.search).has('capture')){
+ document.documentElement.style.background='#00ff00';
+ document.body.style.background='#00ff00';
+}
 // id, x, y, radius, labels [xbox, ps, switch]
 const B=[
 ['m1',476.3,189.8,28,'↑ M1'],['l3',599.2,187.3,28,'L3'],

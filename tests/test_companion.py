@@ -1,6 +1,7 @@
 import unittest
+from unittest.mock import patch
 
-from companion import snapshot
+from companion import launch_capture_window, snapshot
 
 
 class FakeJoystick:
@@ -51,6 +52,15 @@ class SnapshotTests(unittest.TestCase):
         pad = snapshot(FakeJoystick(hat=(0, 1)))
 
         self.assertEqual(pad["axes"][9], -1)
+
+    @patch("companion.subprocess.Popen")
+    @patch("companion.shutil.which", return_value=r"C:\Edge\msedge.exe")
+    def test_capture_window_uses_local_app_mode(self, _which, popen):
+        launch_capture_window()
+
+        args = popen.call_args.args[0]
+        self.assertIn("--app=http://127.0.0.1:8765/?capture=1", args)
+        self.assertIn("--disable-backgrounding-occluded-windows", args)
 
 
 if __name__ == "__main__":
