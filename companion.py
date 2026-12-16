@@ -10,6 +10,7 @@ os.environ.setdefault("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", "1")
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 
 import pygame
+from pygame._sdl2 import controller as sdl_controller
 from aiohttp import web
 
 
@@ -19,7 +20,53 @@ POLL_INTERVAL = 1 / 60
 CAPTURE_URL = f"http://127.0.0.1:{PORT}/?capture=1"
 
 
-def snapshot(joystick):
+def snapshot(joystick, controller=None):
+    name = joystick.get_name() or "Controller"
+    guid = joystick.get_guid() if hasattr(joystick, "get_guid") else ""
+    device_id = f"{name} ({guid})" if guid else name
+
+    if controller:
+        mapping = controller.get_mapping()
+
+        def mapped_button(name, index):
+            binding = mapping.get(name, "")
+            if binding.startswith("b") and binding[1:].isdigit():
+                button = int(binding[1:])
+                return button < joystick.get_numbuttons() and bool(joystick.get_button(button))
+            if binding.startswith("h"):
+                hat, mask = binding[1:].split(".", 1)
+                x, y = joystick.get_hat(int(hat))
+                directions = (1 if y > 0 else 0) | (2 if x > 0 else 0)
+                directions |= (4 if y < 0 else 0) | (8 if x < 0 else 0)
+                return bool(directions & int(mask, 16))
+            return bool(controller.get_button(index))
+
+        standard_buttons = (
+            ("a", 0), ("b", 1), ("x", 2), ("y", 3),
+            ("leftshoulder", 9), ("rightshoulder", 10),
+            (None, None), (None, None),
+            ("back", 4), ("start", 6), ("leftstick", 7), ("rightstick", 8),
+            ("dpup", 11), ("dpdown", 12), ("dpleft", 13), ("dpright", 14),
+            ("guide", 5), ("touchpad", 20),
+        )
+        buttons = []
+        for name, index in standard_buttons:
+            if name is None:
+                trigger_axis = 4 if len(buttons) == 6 else 5
+                value = max(0.0, min(1.0, float(controller.get_axis(trigger_axis))))
+                buttons.append({"pressed": value > 0.4, "value": value})
+            else:
+                pressed = mapped_button(name, index)
+                buttons.append({"pressed": pressed, "value": float(pressed)})
+        return {
+            "index": 0,
+            "id": device_id,
+            "mapping": "standard",
+            "connected": True,
+            "buttons": buttons,
+            "axes": [controller.get_axis(0), controller.get_axis(1)],
+        }
+
     axes = [joystick.get_axis(i) for i in range(joystick.get_numaxes())]
     axes.extend([0.0] * max(0, 2 - len(axes)))
     hats = joystick.get_numhats()
@@ -45,11 +92,9 @@ def snapshot(joystick):
         {"pressed": bool(joystick.get_button(i)), "value": float(joystick.get_button(i))}
         for i in range(joystick.get_numbuttons())
     ]
-    name = joystick.get_name() or "Controller"
-    guid = joystick.get_guid() if hasattr(joystick, "get_guid") else ""
     return {
         "index": 0,
-        "id": f"{name} ({guid})" if guid else name,
+        "id": device_id,
         "mapping": "",
         "connected": True,
         "buttons": buttons,
@@ -61,6 +106,7 @@ class ControllerReader:
     def __init__(self):
         pygame.init()
         pygame.joystick.init()
+        sdl_controller.init()
         self.devices = {}
         self.last_active = None
         pygame.event.pump()
@@ -71,18 +117,28 @@ class ControllerReader:
     def add_device(self, index):
         joystick = pygame.joystick.Joystick(index)
         joystick.init()
-        instance_id = joystick.get_instance_id()
+        controller = None
+        if sdl_controller.is_controller(index):
+            controller = sdl_controller.Controller(index)
+            controller.init()
+            instance_id = controller.id
+        else:
+            instance_id = joystick.get_instance_id()
         if instance_id not in self.devices:
-            self.devices[instance_id] = joystick
+            self.devices[instance_id] = (joystick, controller)
 
     def read(self):
         pygame.event.pump()
+        sdl_controller.update()
         for event in pygame.event.get():
             if event.type == pygame.JOYDEVICEADDED:
                 self.add_device(event.device_index)
             elif event.type == pygame.JOYDEVICEREMOVED:
-                joystick = self.devices.pop(event.instance_id, None)
-                if joystick:
+                device = self.devices.pop(event.instance_id, None)
+                if device:
+                    joystick, controller = device
+                    if controller:
+                        controller.quit()
                     joystick.quit()
 
         current = self.devices
@@ -91,7 +147,10 @@ class ControllerReader:
             self.last_active = None
             return None
 
-        snapshots = {device_id: snapshot(joystick) for device_id, joystick in current.items()}
+        snapshots = {
+            device_id: snapshot(joystick, controller)
+            for device_id, (joystick, controller) in current.items()
+        }
         active = next(
             (
                 device_id
@@ -113,9 +172,12 @@ class ControllerReader:
         return snapshots[self.last_active]
 
     def close(self):
-        for joystick in self.devices.values():
+        for joystick, controller in self.devices.values():
+            if controller:
+                controller.quit()
             joystick.quit()
         self.devices.clear()
+        sdl_controller.quit()
         pygame.quit()
 
 

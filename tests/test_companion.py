@@ -35,6 +35,21 @@ class FakeJoystick:
         return "test-guid"
 
 
+class FakeGameController:
+    def get_mapping(self):
+        return {
+            "a": "b0",
+            "leftshoulder": "b9",
+            "dpup": "h0.1",
+        }
+
+    def get_button(self, index):
+        return index in (0, 9, 11)
+
+    def get_axis(self, index):
+        return {0: -0.5, 1: 0.25, 4: 0.8, 5: 0.0}[index]
+
+
 class SnapshotTests(unittest.TestCase):
     def test_snapshot_preserves_buttons_axes_and_centered_hat(self):
         pad = snapshot(FakeJoystick())
@@ -52,6 +67,22 @@ class SnapshotTests(unittest.TestCase):
         pad = snapshot(FakeJoystick(hat=(0, 1)))
 
         self.assertEqual(pad["axes"][9], -1)
+
+    def test_mapped_controller_uses_standard_buttons_and_triggers(self):
+        raw_buttons = [False] * 11
+        raw_buttons[0] = True
+        raw_buttons[9] = True
+        pad = snapshot(
+            FakeJoystick(hat=(0, 1), buttons=tuple(raw_buttons)),
+            FakeGameController(),
+        )
+
+        self.assertEqual(pad["mapping"], "standard")
+        self.assertTrue(pad["buttons"][0]["pressed"])
+        self.assertTrue(pad["buttons"][4]["pressed"])
+        self.assertTrue(pad["buttons"][6]["pressed"])
+        self.assertTrue(pad["buttons"][12]["pressed"])
+        self.assertEqual(pad["axes"], [-0.5, 0.25])
 
     @patch("companion.subprocess.Popen")
     @patch("companion.shutil.which", return_value=r"C:\Edge\msedge.exe")
